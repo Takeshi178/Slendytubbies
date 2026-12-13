@@ -2179,9 +2179,8 @@ function App() {
 }
 function SlendytubbiesGame() {
   const canvasRef = useRef(null);
-  const [isPlaying, setIsPlaying] = useState(
-    () => typeof window !== "undefined" ? !window.matchMedia("(prefers-reduced-motion: reduce)").matches : true
-  );
+  const [showMainMenu, setShowMainMenu] = useState(true);
+  const [isPlaying, setIsPlaying] = useState(false);
   const isPlayingRef = useRef(isPlaying);
   const [collectedCount, setCollectedCount] = useState(0);
   const [hasChainsaw, setHasChainsaw] = useState(false);
@@ -3851,6 +3850,27 @@ function SlendytubbiesGame() {
     );
     domeGroup.add(floorBloodPuddle);
     scene.add(domeGroup);
+    // Burning wreckage around the main building for the title-screen composition.
+    const menuFireGroup = new THREE.Group();
+    const fireOuterMat = new THREE.MeshBasicMaterial({ color: 0xff4a12, transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false });
+    const fireInnerMat = new THREE.MeshBasicMaterial({ color: 0xffc247, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false });
+    const firePositions = [
+      [-5.8, 0.15, -1.5], [-3.6, 0.1, 4.9], [0.8, 0.12, 7.1],
+      [5.9, 0.1, 2.7], [6.8, 0.1, -3.4], [2.4, 0.1, -7.0], [-3.2, 0.1, -6.0]
+    ];
+    firePositions.forEach(([fx, fy, fz], i) => {
+      const flame = new THREE.Mesh(new THREE.ConeGeometry(0.42 + (i % 3) * 0.12, 1.65 + (i % 2) * 0.55, 7), fireOuterMat);
+      flame.position.set(DOME_CENTER_X + fx, fy + 0.82, DOME_CENTER_Z + fz);
+      flame.rotation.z = (i % 2 ? -1 : 1) * 0.12;
+      menuFireGroup.add(flame);
+      const core = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.92, 7), fireInnerMat);
+      core.position.set(DOME_CENTER_X + fx, fy + 0.5, DOME_CENTER_Z + fz);
+      menuFireGroup.add(core);
+      const glow = new THREE.PointLight(0xff5a18, 2.1, 5.5, 1.8);
+      glow.position.set(DOME_CENTER_X + fx, fy + 1.0, DOME_CENTER_Z + fz);
+      menuFireGroup.add(glow);
+    });
+    scene.add(menuFireGroup);
     const perimeterMat = new THREE.MeshStandardMaterial({
       map: pineMaps.map,
       bumpMap: pineMaps.bumpMap,
@@ -4636,12 +4656,19 @@ function SlendytubbiesGame() {
     fpChainsawRig.visible = false;
     playerArmRig.add(fpChainsawRig);
     camera.add(playerArmRig);
+    // The title screen is a clean cinematic scene: no first-person hand or player camera.
+    playerArmRig.visible = false;
     scene.add(camera);
+    camera.position.set(DOME_CENTER_X + 16.5, 8.2, DOME_CENTER_Z + 14.0);
+    camera.lookAt(DOME_CENTER_X, 2.0, DOME_CENTER_Z);
     const playerPos = new THREE.Vector3(0, getTerrainHeight(0, 0), 0);
     let playerVelY = 0;
     let isPlayerGrounded = true;
     let playerYaw = 0;
-    const monsterPos = new THREE.Vector3(-4, getTerrainHeight(-4, -29.5), -29.5);
+    const monsterPos = new THREE.Vector3(21, getTerrainHeight(21, -12.5), -12.5);
+    // Keep the purple creature visible and motionless beside the burning building on the menu.
+    monsterGroup.position.set(DOME_CENTER_X + 8.8, getTerrainHeight(DOME_CENTER_X + 8.8, DOME_CENTER_Z + 7.8), DOME_CENTER_Z + 7.8);
+    monsterGroup.rotation.y = Math.PI * 0.78;
     let walkPhase = 0;
     let totalTime = 0;
     let chainsawSlashTimer = 0;
@@ -4984,6 +5011,7 @@ function SlendytubbiesGame() {
             stepPhaseRef.current = 0.65;
           }
           camera.position.set(playerPos.x, playerPos.y + 1.68 + bobOffset, playerPos.z);
+          playerArmRig.visible = true;
           const lookTargetX = playerPos.x + forwardX * 6;
           const lookTargetZ = playerPos.z + forwardZ * 6;
           camera.lookAt(lookTargetX, playerPos.y + 1.62 + bobOffset * 0.5, lookTargetZ);
@@ -5124,7 +5152,8 @@ function SlendytubbiesGame() {
               className: "block w-full h-full touch-none cursor-grab active:cursor-grabbing"
             }
           ),
-          /* @__PURE__ */ jsxs("div", { className: "absolute top-0 end-0 p-3 z-20 flex items-center justify-end gap-2 pointer-events-none", children: [
+          showMainMenu && /* @__PURE__ */ jsx("div", { className: "absolute inset-0 z-30 flex items-center justify-center bg-[#777777]/25", children: /* @__PURE__ */ jsx(Button, { size: "lg", onClick: () => { setShowMainMenu(false); setIsPlaying(true); unlockAudio(); }, className: "min-w-40 h-12 px-10 text-base font-black tracking-[0.22em] uppercase bg-[#777777] hover:bg-[#8a8a8a] text-white border border-white/45 shadow-[0_3px_18px_rgba(0,0,0,0.45)]", children: "START" }) }),
+          !showMainMenu && /* @__PURE__ */ jsxs("div", { className: "absolute top-0 end-0 p-3 z-20 flex items-center justify-end gap-2 pointer-events-none", children: [
             /* @__PURE__ */ jsxs(
               Button,
               {
@@ -5158,7 +5187,7 @@ function SlendytubbiesGame() {
               }
             )
           ] }),
-          status === "playing" && /* @__PURE__ */ jsxs(Fragment, { children: [
+          !showMainMenu && status === "playing" && /* @__PURE__ */ jsxs(Fragment, { children: [
             /* @__PURE__ */ jsx(
               "div",
               {
